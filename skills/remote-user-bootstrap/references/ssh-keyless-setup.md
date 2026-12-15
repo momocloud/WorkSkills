@@ -138,14 +138,13 @@ cat ~/.ssh/id_ed25519.pub
 ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes -o ConnectTimeout=10 <TARGET> 'test "$(id -u)" -ne 0 && id && id -nG && pwd && test -w "$HOME"'
 ```
 
-核对成功退出、用户名、非零 UID、实际家目录和新会话中的 `sudo`（或已确认的等效组）、`docker`、各设备组。组名以当前会话的 `id -nG` 为准。任一项不符，停止该机后续操作并排查。核对通过后用同一普通用户入口做只读验证。
+核对登录成功、用户名、非零 UID 和实际家目录。新增的必要设备组通过新会话核实。`id -nG` 仅辅助排查，不以缺少 `wheel`、`sudo` 或 `docker` 判定失败。用该普通用户入口按需验证设备访问。
 
 ```bash
-ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes <TARGET> 'test "$(id -u)" -ne 0 && docker info >/dev/null'
 ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes <TARGET> 'test "$(id -u)" -ne 0 && npu-smi info'
 ```
 
-非 NPU 场景仅验证已请求的权限。要求 Windows 和 WSL 双端登录时，两端分别验证。记录各项结果，禁止因校验失败改用 root 或 sudo 访问设备。
+只有当前任务依赖 Docker 且尚未确认能否使用时，才在普通用户会话中运行 `docker info` 等检查。已有权限足够时直接继续，不询问是否补组。非 NPU 场景仅验证已请求的权限。要求 Windows 和 WSL 双端登录时，两端分别验证。记录各项结果，禁止因校验失败改用 root 或 sudo 访问设备。
 
 ## 5. 常见失败快速排查
 

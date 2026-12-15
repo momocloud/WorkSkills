@@ -17,11 +17,7 @@ cat /etc/os-release
 getent passwd "<USERNAME>"
 ls -ld "<USER_HOME>"
 
-# 查看管理组、docker 组和设备节点的属组元数据，不运行设备命令
-getent group sudo
-getent group wheel
-getent group docker || echo "docker 组不存在"
-ls -l /var/run/docker.sock 2>/dev/null || true
+# 需要确定设备访问组时只看节点属组，不运行设备命令
 ls -l /dev/davinci* /dev/davinci_manager /dev/devmm_svm /dev/hisi_hdc 2>/dev/null || true
 
 # 检查 sshd 关键限制项与 SELinux 状态
@@ -72,19 +68,19 @@ getent passwd "$USERNAME"
 namei -l "$USER_HOME"
 ```
 
-## 3. NPU 机器的三类附加组
+## 3. 按实际访问需求配置附加组
 
-以现有 sudo 授权策略和设备节点实际属组为准。优先使用 `sudo`，系统通过 `wheel` 授权时可用该组。设备组可有多个，不硬编码为 `HwHiAiUser`。组不存在、设备仅属 root 或授权方式不清楚时先核实，不把用户加入 root 组，不创建无实际权限的同名组，不改 sudoers、不安装 Docker。Docker 组权限很高，仅用于指定账号和目标机。
+`wheel`、`sudo` 和 `docker` 均为可选组。能完成当前任务时直接跳过本节，不询问是否补组。即使需要 Docker，普通用户已经能使用相应服务时也无需加入 `docker` 组。
+
+确实需要加组时，先核实设备节点属组及权限不足的原因。只填入本次必需且已授权的组名。不得把用户加入 root 组，不盲建同名组，不改 sudoers、不安装 Docker。
 
 ```bash
 # Bash 示例。仅在确认目标普通账号归属和所需组后执行。
-ADMIN_GROUP='<核实过的 sudo 管理组>'
-DEVICE_GROUPS=('<核实过的设备组>')  # 多组时逐个列出
-required_groups=("$ADMIN_GROUP" docker "${DEVICE_GROUPS[@]}")
+required_groups=()  # 默认不加组。按需填入已核实的组名，例如 required_groups=(npu_access)
 (
   set -e
+  if (( ${#required_groups[@]} == 0 )); then exit 0; fi
   test "$(id -u "$USERNAME")" -ne 0
-  test "${#DEVICE_GROUPS[@]}" -gt 0
   current_groups=$(id -nG "$USERNAME")
   missing_groups=()
   for group in "${required_groups[@]}"; do
@@ -103,7 +99,7 @@ required_groups=("$ADMIN_GROUP" docker "${DEVICE_GROUPS[@]}")
 )
 ```
 
-保留已有附加组，权限已齐全则跳过修改。以上任一步失败须查明原因。管理员侧的 `id "$USERNAME"` 不能代替普通用户新会话的 `id`。
+保留已有附加组，仅追加必要的缺失组。以上任一步失败须查明原因。管理员侧的 `id "$USERNAME"` 不能代替普通用户新会话的 `id`。
 
 ### 额外数据 / 工作目录授权（仅限另行指定的非 NPU 场景）
 

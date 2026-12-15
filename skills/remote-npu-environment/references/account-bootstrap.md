@@ -34,8 +34,8 @@ useradd --create-home --home-dir "$account_home" --shell /bin/bash "$account_nam
   ```
 
   集中认证、自定义 AuthorizedKeysFile 或 SELinux 由管理员按实际配置处理，不为登录方便关闭安全机制。
-- 核对 `getent group sudo`、`getent group docker`、现有 sudo 管理组策略和设备节点的属组元数据。只为确定授权组读取 `/dev/davinci*`、`/dev/devmm_svm`、`/dev/hisi_hdc` 等的权限，禁止以 root 执行设备命令。系统实际使用 `wheel` 时核实后替代 `sudo`。缺组、属组为 root 或设备组不明时先核实管理员配置，禁止把用户加入 root 组、盲建同名空组、开放设备权限或自行改 sudoers。
-- 按实际确认的组名执行 `usermod -aG "$admin_group,docker,$device_groups" "$account_name"`。其中 `device_groups` 为逗号分隔的必要设备组名，保留原有附加组。仅补齐缺项，已有正确配置时不重复修改。不配置 `NOPASSWD`。完成后退出 root 会话。
+- 现有普通用户能完成任务时，跳过加组。缺少 `wheel`、`sudo` 或 `docker` 组不构成阻塞，不询问是否补全。只有任务明确要求或确实因缺少相应权限而受阻时，才在授权范围内处理。
+- 配置设备访问时，按需核对 `/dev/davinci*`、`/dev/devmm_svm`、`/dev/hisi_hdc` 的属组元数据，禁止以 root 执行设备命令。仅在已核实必要设备组且列表非空时，执行 `usermod -aG "$device_groups" "$account_name"`，保留原有附加组。禁止加入 root 组、放宽设备权限或自行修改 sudoers。完成后退出 root 会话。
 - 没有管理员入口时，向用户提供缺失项和操作说明，不绕过权限。驱动、系统包或 SSH 服务缺失也交由管理员处理，不扩大账号初始化的授权范围。
 
 ## 从客户端新建普通用户免密会话
@@ -49,4 +49,4 @@ ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey \
   'test "$(id -u)" -ne 0 && id && id -nG && printf "%s\n" "$HOME" && test -w "$HOME"'
 ```
 
-逐项比对返回的用户名、会话实际组和 Home。核对通过后，才通过该普通用户免密入口执行 `docker info` 和 `npu-smi info` 等只读验证。将账号、入口、已核实的组和结果按机记录，不保存凭据。失败时按原因修复账号配置或报告阻塞，不能改用 root 或 sudo 验证设备。后续任务和重连沿用普通用户入口。
+核实用户名、非零 UID 和 Home。以该普通用户免密入口按需执行 `npu-smi info` 等只读验证。仅在任务需要 Docker 且尚未确认其可用性时检查 Docker。将账号、入口、已核实的组和结果按机记录，不保存凭据。失败时按原因修复账号配置或报告阻塞，不能改用 root 或 sudo 验证设备。后续任务和重连沿用普通用户入口。

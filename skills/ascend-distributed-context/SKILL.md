@@ -27,7 +27,7 @@ description: "用于昇腾分布式需求开发、PyTorch 上游适配与代码�
 
 ## 远端 NPU 操作的身份要求
 
-实际使用用户环境清单中的机器时，仅处理本次选定的主机。仅有 root 登录方式时，按 `remote-user-bootstrap` 或 `remote-npu-environment` 完成普通用户初始化，加入 sudo、docker 和实际设备组并配置 SSH 公钥。root 仅用于该账号初始化。退出 root 后从客户端以普通用户免密直连，验证身份和生效组。所有远端 NPU 操作，包括查询设备状态，都必须使用该普通用户入口。验证失败不得用 root 或 sudo 代跑。
+实际使用用户环境清单中的机器时，仅处理本次选定的主机。仅有 root 登录方式时，按 `remote-user-bootstrap` 或 `remote-npu-environment` 完成普通用户初始化，配置 SSH 公钥和必要的设备权限。root 仅用于该账号初始化。退出 root 后从客户端以普通用户免密直连，核实身份和任务所需的实际访问能力。`wheel`、`sudo` 和 `docker` 组均非强制，权限够用时直接继续，不补组、不询问。所有远端 NPU 操作，包括查询设备状态，都必须使用该普通用户入口。验证失败不得用 root 或 sudo 代跑。
 
 ## 已确认的身份与范围
 
