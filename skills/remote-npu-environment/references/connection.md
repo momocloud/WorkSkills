@@ -7,7 +7,7 @@
 ```bash
 REMOTE_HOST='<IP、域名或 SSH 别名>'
 REMOTE_USER='<普通用户名>'
-ssh -o BatchMode=yes -o ConnectTimeout=10 \
+ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey -o ConnectTimeout=10 \
   -o StrictHostKeyChecking=yes -o UpdateHostKeys=no \
   "${REMOTE_USER}@${REMOTE_HOST}"
 ```
@@ -24,7 +24,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 \
 | Connection refused | 核对端口与主机状态；请用户或管理员检查 SSH 服务，不据此断定账号不存在 |
 | 首次连接，无可信主机密钥 | 从管理员或可信控制台获取指纹，核对后写入对应的 known_hosts；`ssh-keyscan` 只能采集密钥，不能证明其可信 |
 | 主机密钥变化 | 可能重装或目标变化；先确认机器身份和新指纹，再备份并更新该主机及端口对应的记录，不删除整个 known_hosts 或关闭校验 |
-| Permission denied (publickey) | 核对用户名、密钥及 SSH agent；必要时显式指定密钥。请管理员检查账号、公钥授权和目录权限，不默认改用 root |
+| Permission denied (publickey) | 核对用户名、密钥及 SSH agent，必要时显式指定密钥。需要补齐账号配置时按[管理员初始化](account-bootstrap.md)处理，不改用 root 执行任务 |
 | 登录后身份、Home 或权限不符 | 停止写入，核对账号和目录；区分文件不存在与权限不足，不用 sudo 掩盖问题 |
 | 登录成功，但环境或命令缺失 | 先检查路径、挂载及非交互 Shell 配置是否加载，再按[环境检查与复现](environment.md)判断是否重建 |
 

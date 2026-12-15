@@ -5,7 +5,7 @@
 | Skill | 用途 |
 | --- | --- |
 | [ascend-distributed-context](skills/ascend-distributed-context/SKILL.md) | 昇腾分布式需求开发与评审、逐行对齐上游实现（含已知 bug）、构建兼容性与全范围验收准则、RFC/PR 模板及 worktree 分支规范 |
-| [remote-user-bootstrap](skills/remote-user-bootstrap/SKILL.md) | 通过问答生成在已有 root 的服务器上创建普通用户（支持自定义家目录）、配置 docker/sudo/设备权限及 Windows/WSL 免密登录的命令 |
+| [remote-user-bootstrap](skills/remote-user-bootstrap/SKILL.md) | 按环境清单创建或复用普通用户，配置 sudo、docker、设备组及 SSH 免密登录，也可只生成分步命令 |
 | [remote-npu-environment](skills/remote-npu-environment/SKILL.md) | 多机器 SSH 排查、普通用户初始化、PyTorch/torch-npu/CANN 版本选择、环境安装及重装恢复 |
 | [ascend-distributed-validation](skills/ascend-distributed-validation/SKILL.md) | 核对 CANN 多版本配套与多机型覆盖、执行分布式验证、整理可复现报告，以及采集分析 HCCL 状态与日志 |
 
@@ -53,6 +53,8 @@ npx skills add https://gitcode.com/momocloud/WorkSkills.git --skill remote-npu-e
 
 > 使用 ascend-distributed-context 初始化这个新工作目录，保存通用工作背景。
 
+> 使用 remote-user-bootstrap，按环境清单为本次选定的 A2 和 A5 机器实际配置普通用户和 SSH 免密登录，逐台验证账号、组和设备访问。
+
 > 使用 remote-user-bootstrap，先问我用户名、家目录位置、本机系统和权限需求，然后给我一整套在 root 服务器建普通用户并配好 Windows/WSL 免密登录的命令（不要直接操作）。
 
 > 使用 remote-npu-environment，检查这台机器的 SSH 登录，并恢复我指定锁文件中的环境。
@@ -63,7 +65,7 @@ npx skills add https://gitcode.com/momocloud/WorkSkills.git --skill remote-npu-e
 
 > 使用 ascend-distributed-validation，分析现有的 HCCL 日志并整理定位材料，不重跑用例。
 
-各技能按当前任务独立选用；`remote-user-bootstrap` 只通过问答产出可复制执行的初始化命令，不直接操作本机或远端机器；远程环境准备不默认触发测试，验证技能不预设启动器、卡数或固定测试矩阵。
+**远端 NPU 机器的 root 入口仅限普通用户初始化。** 用户委托实际使用机器时，agent 按清单逐台核对或创建普通用户，加入 sudo 管理组、docker 组和实际设备组，配置公钥后退出 root。重新以普通用户免密直连并核实身份和权限，再执行所有 NPU 操作。仅整理清单或生成命令时不连接机器。环境准备不自动触发测试。
 
 安装其他 skill 时，将上面安装命令的 `--skill remote-npu-environment` 替换为 `--skill remote-user-bootstrap`、`--skill ascend-distributed-context` 或 `--skill ascend-distributed-validation`。
 

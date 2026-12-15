@@ -1,6 +1,6 @@
 # 本机免密登录与 SSH 配置（客户端命令参考）
 
-以下内容供生成「本机终端执行命令」时选用。**根据用户实际操作系统只输出对应分支**，不要把 Windows、WSL、Linux、macOS 的命令混在一起堆给用户，也不要直接替用户执行。
+按 SKILL.md 的执行模式和实际客户端选择对应分支。优先复用已核实的客户端密钥。生成密钥或配置别名前检查冲突，禁止覆盖已有密钥或重复追加同名 Host。代理执行时只读取所需公钥，私钥留在原客户端。首次连接须通过可信渠道核对主机指纹，保留主机密钥校验。
 
 ## 1. Windows 本机（PowerShell）
 
@@ -24,20 +24,7 @@ ssh-keygen -t ed25519 -C "<备注，如 username@windows>" -f "$env:USERPROFILE\
 Get-Content "$env:USERPROFILE\.ssh\id_ed25519.pub"
 ```
 
-（可选）若用户希望直接从 PowerShell 通过已有 `root` SSH 把公钥推到远端新用户，可提供管道命令（仅在远端已建好用户后使用，注意剔除 `\r`）：
-
-```powershell
-Get-Content -Raw "$env:USERPROFILE\.ssh\id_ed25519.pub" | ssh -p <PORT> root@<HOST> "
-  set -e
-  U='<USERNAME>'; H='<USER_HOME>'; G=\$(id -gn \"\$U\")
-  install -d -m 700 -o \"\$U\" -g \"\$G\" \"\$H/.ssh\"
-  K=\$(tr -d '\r\n')
-  touch \"\$H/.ssh/authorized_keys\"
-  grep -qxF \"\$K\" \"\$H/.ssh/authorized_keys\" || printf '%s\n' \"\$K\" >> \"\$H/.ssh/authorized_keys\"
-  chown \"\$U:\$G\" \"\$H/.ssh/authorized_keys\"
-  chmod 600 \"\$H/.ssh/authorized_keys\"
-"
-```
+按[远端公钥配置](remote-user-setup.md)将这一行公钥写入已核实的普通用户授权文件。
 
 ### 写入 Windows `~/.ssh/config`（UTF-8 无 BOM）
 
@@ -79,9 +66,9 @@ icacls $keyPath /grant:r "$($env:USERNAME):(R)"
 
 - **绝对不要直接把 SSH 私钥指向 `/mnt/c/Users/<WinUser>/.ssh/...`**：WSL 挂载的 Windows 分区默认权限常为 `0777`，OpenSSH 会直接报错 `Permissions 0777 ... are too open` 并拒绝使用该私钥。
 - 正确做法是把密钥保存在 WSL 内部的 Linux 文件系统 `~/.ssh/` 下，并设 `700` / `600` 权限。
-- 如果用户 **Windows 和 WSL 两端都需要免密登录**，给出两种清晰方案（按用户偏好选一种）：
-  - **方案 A（推荐，共用一套密钥对）**：在一端生成（或使用现有 Windows 密钥），复制到另一端各自的 `~/.ssh/` 下并修正权限，远端只需写入一份公钥。
-  - **方案 B（两端独立密钥）**：Windows 与 WSL 各自生成一对密钥，将两份 `.pub` 公钥都追加到远端 `$USER_HOME/.ssh/authorized_keys`。
+- 如果用户 **Windows 和 WSL 两端都需要免密登录**，默认分别使用两端密钥。
+  - 用户明确要求共用现有 Windows 密钥时，由用户按下文在自己的两个本机环境间处理。
+  - **两端独立密钥**：Windows 与 WSL 各自生成一对密钥，将两份 `.pub` 公钥都追加到远端 `$USER_HOME/.ssh/authorized_keys`。
 
 ### 情况 2A：在 WSL 内新生成密钥
 
@@ -98,8 +85,8 @@ WIN_USER='<Windows用户名>'
 KEY_NAME='<密钥文件名，如 id_ed25519>'
 
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
-cp "/mnt/c/Users/${WIN_USER}/.ssh/${KEY_NAME}" "$HOME/.ssh/${KEY_NAME}"
-cp "/mnt/c/Users/${WIN_USER}/.ssh/${KEY_NAME}.pub" "$HOME/.ssh/${KEY_NAME}.pub"
+cp -n "/mnt/c/Users/${WIN_USER}/.ssh/${KEY_NAME}" "$HOME/.ssh/${KEY_NAME}"
+cp -n "/mnt/c/Users/${WIN_USER}/.ssh/${KEY_NAME}.pub" "$HOME/.ssh/${KEY_NAME}.pub"
 chmod 600 "$HOME/.ssh/${KEY_NAME}"
 chmod 644 "$HOME/.ssh/${KEY_NAME}.pub"
 cat "$HOME/.ssh/${KEY_NAME}.pub"
@@ -135,7 +122,7 @@ ls -la ~/.ssh 2>/dev/null || true
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 ssh-keygen -t ed25519 -C "<备注>" -f ~/.ssh/id_ed25519
 
-# 2) 打印公钥整行内容（粘贴到远端 root 命令，或用下方管道推送）
+# 2) 打印公钥整行内容（写入目标普通用户授权文件）
 cat ~/.ssh/id_ed25519.pub
 ```
 
@@ -143,36 +130,22 @@ cat ~/.ssh/id_ed25519.pub
 
 ---
 
-## 4. 验证免密登录与权限（在本机以新建普通用户执行）
+## 4. 从本机验证普通用户免密登录
 
-所有远端和本机配置完成后，**在尚未关闭 `root` 终端的前提下**，从本机终端执行以下验证命令（如配置了别名直接用 `<SSH_ALIAS>`，否则用 `-p <PORT> -i ~/.ssh/<KEY_NAME> <USERNAME>@<HOST>`）：
-
-```bash
-# 1) 验证纯公钥免密登录（BatchMode=yes 禁止回退密码输入）、身份、实际家目录与可写性
-ssh -o BatchMode=yes -o ConnectTimeout=10 <TARGET> \
-  'whoami && id && pwd && ls -ld "$HOME" && touch "$HOME/.ssh_init_check" && rm -f "$HOME/.ssh_init_check" && echo "HOME_WRITABLE_OK"'
-```
-
-按用户实际启用的权限追加对应验证命令（未启用的不输出）：
+结束 root 初始化会话后，以普通用户从实际客户端重新直连。下例将 `<TARGET>` 换成 `<普通用户名>@<已核实的主机或别名>`，按需增加端口、指定密钥和跳板选项。Windows PowerShell 下每条 SSH 命令保持为一行。
 
 ```bash
-# 2) 若加入了 docker 组：验证普通用户可直接访问 docker daemon
-ssh -o BatchMode=yes <TARGET> 'docker ps'
-
-# 3) 若配置了 sudo 权限：
-#    - 免密 sudo 可直接非交互检查：
-ssh -o BatchMode=yes <TARGET> 'sudo -n true && sudo -l'
-#    - 需密码 sudo 需分配伪终端交互输入密码：
-ssh -t <TARGET> 'sudo -l'
-
-# 4) 若加入了 NPU 等设备组：做只读设备检查
-ssh -o BatchMode=yes <TARGET> 'npu-smi info'
-
-# 5) 若配置了额外工作目录：验证读写权限
-ssh -o BatchMode=yes <TARGET> 'touch "<WORK_DIR>/.write_test" && rm -f "<WORK_DIR>/.write_test" && echo "WORK_DIR_OK"'
+ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes -o ConnectTimeout=10 <TARGET> 'test "$(id -u)" -ne 0 && id && id -nG && pwd && test -w "$HOME"'
 ```
 
-> 若用户同时配置了 Windows 与 WSL 双端，提醒**两端都各自执行一次免密登录验证**。
+核对成功退出、用户名、非零 UID、实际家目录和新会话中的 `sudo`（或已确认的等效组）、`docker`、各设备组。组名以当前会话的 `id -nG` 为准。任一项不符，停止该机后续操作并排查。核对通过后用同一普通用户入口做只读验证。
+
+```bash
+ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes <TARGET> 'test "$(id -u)" -ne 0 && docker info >/dev/null'
+ssh -S none -o BatchMode=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes <TARGET> 'test "$(id -u)" -ne 0 && npu-smi info'
+```
+
+非 NPU 场景仅验证已请求的权限。要求 Windows 和 WSL 双端登录时，两端分别验证。记录各项结果，禁止因校验失败改用 root 或 sudo 访问设备。
 
 ## 5. 常见失败快速排查
 
