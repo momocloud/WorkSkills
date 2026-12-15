@@ -4,10 +4,10 @@
 
 | Skill | 用途 |
 | --- | --- |
-| [ascend-distributed-context](skills/ascend-distributed-context/SKILL.md) | 昇腾分布式工作背景、torch-npu 需求开发与评审、逐行对齐上游实现（含已知 bug）的强制准则、RFC/PR 模板及 worktree 分支规范 |
+| [ascend-distributed-context](skills/ascend-distributed-context/SKILL.md) | 昇腾分布式需求开发与评审、逐行对齐上游实现（含已知 bug）、构建兼容性与全范围验收准则、RFC/PR 模板及 worktree 分支规范 |
 | [remote-user-bootstrap](skills/remote-user-bootstrap/SKILL.md) | 通过问答生成在已有 root 的服务器上创建普通用户（支持自定义家目录）、配置 docker/sudo/设备权限及 Windows/WSL 免密登录的命令 |
 | [remote-npu-environment](skills/remote-npu-environment/SKILL.md) | 多机器 SSH 排查、普通用户初始化、PyTorch/torch-npu/CANN 版本选择、环境安装及重装恢复 |
-| [ascend-distributed-validation](skills/ascend-distributed-validation/SKILL.md) | 依具体用例执行分布式验证、整理可复现报告，以及采集分析 HCCL 状态与日志 |
+| [ascend-distributed-validation](skills/ascend-distributed-validation/SKILL.md) | 核对 CANN 多版本配套与多机型覆盖、执行分布式验证、整理可复现报告，以及采集分析 HCCL 状态与日志 |
 
 ## 从本地安装
 
